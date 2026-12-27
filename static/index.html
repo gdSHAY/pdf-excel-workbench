@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PDF → Excel 表格解析工作台</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Toolbar -->
+    <header class="topbar">
+      <div class="brand-group">
+        <div class="brand-mark" aria-hidden="true">PX</div>
+        <div class="brand-text">
+          <h1>PDF → Excel 解析工作台</h1>
+          <span class="brand-sub" id="statusText">就绪 · 本地解析（数据不离机）</span>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <input type="file" id="pdfInput" accept=".pdf,application/pdf" hidden />
+        <button class="btn btn-primary" id="btnUpload" type="button">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          上传 PDF
+        </button>
+        <button class="btn btn-ghost" id="btnLoadSample" type="button" title="一键加载 borderless_derived_3pages.pdf">
+          加载测试样本
+        </button>
+        <button class="btn btn-ghost" id="btnHistory" type="button">
+          历史任务 <span class="badge-count" id="historyCount">0</span>
+        </button>
+
+        <div class="divider-v"></div>
+
+        <label class="inline-field">
+          <span class="field-lbl">模式</span>
+          <select id="modeSelect" class="select-sm">
+            <option value="auto">智能识别</option>
+            <option value="borderless">无框线增强</option>
+            <option value="lattice">有框线网格</option>
+            <option value="ocr">扫描 OCR</option>
+          </select>
+        </label>
+
+        <div class="divider-v"></div>
+
+        <div class="translate-group">
+          <button class="btn btn-outline btn-teal" id="btnTranslate" type="button" disabled>
+            翻译中文
+          </button>
+          <button class="btn btn-ghost btn-settings" id="btnTranslateSettings" type="button" title="选择翻译引擎或填写 API">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span id="providerPillLabel">翻译设置 (Google)</span>
+          </button>
+          <label class="check-inline" title="在表格右侧及导出的 Excel 中并列展示相同的中文清单（翻译后生效）">
+            <input type="checkbox" id="chkParallelZh" checked />
+            <span>右侧并列中文</span>
+          </label>
+        </div>
+
+        <div class="divider-v"></div>
+
+        <div class="export-group">
+          <input type="text" id="exportName" class="input-sm" placeholder="导出文件名" />
+          <select id="exportLayout" class="select-sm" title="设置是否按 PDF 页码拆分多个工作表，默认合并在一张表内">
+            <option value="merged" selected>单工作表（都在一页）</option>
+            <option value="per_page">按页分工作表</option>
+          </select>
+          <select id="exportNumMode" class="select-sm" title="数字格式策略">
+            <option value="smart">智能数值</option>
+            <option value="text">纯文本</option>
+          </select>
+          <label class="check-inline" title="导出 Excel 时包含页眉标题与页脚备注行">
+            <input type="checkbox" id="chkIncludeMeta" checked />
+            <span>含页眉页脚</span>
+          </label>
+          <label class="check-inline" title="在 Excel 中附带 PDF 页面参照图 Sheet">
+            <input type="checkbox" id="exportImages" />
+            <span>附带原图</span>
+          </label>
+          <button class="btn btn-success" id="btnExport" type="button" disabled>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            导出 Excel
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Slim Document Status & Jump Bar -->
+    <nav class="pagetab-bar" id="pageTabBar">
+      <div class="file-meta" id="fileMeta">尚未加载 PDF 文件</div>
+      <div class="doc-jump-bar" id="docJumpBar">
+        <span class="jump-lbl">第</span>
+        <input type="number" id="pageJumpInput" class="jump-input" min="1" value="1" disabled />
+        <span class="jump-lbl" id="pageJumpTotal">/ 0 页</span>
+        <span class="trans-status-badge" id="transStatusBadge">未翻译</span>
+      </div>
+      <div class="save-indicator" id="saveIndicator"></div>
+    </nav>
+
+    <!-- Main Split Pane -->
+    <main class="workspace" id="workspace">
+      <!-- Empty Dropzone Overlay -->
+      <section class="empty-state" id="emptyState">
+        <div class="drop-card" id="dropZone">
+          <div class="drop-icon">
+            <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="16" y2="17"/></svg>
+          </div>
+          <h2>拖入或选择 PDF 文件开始解析</h2>
+          <p>支持无框线工程量清单 (BOQ)、有框线表格及扫描版 PDF，左侧缩略图无缝下滑浏览，右侧全页表格连续编辑，可随时选择翻译引擎并导出干净 Excel。</p>
+          <div class="empty-actions">
+            <button class="btn btn-primary btn-lg" id="btnEmptyUpload" type="button">选择本地 PDF</button>
+            <button class="btn btn-outline btn-lg" id="btnEmptySample" type="button">加载 borderless_derived_3pages.pdf</button>
+          </div>
+          <div class="sample-list" id="sampleList"></div>
+        </div>
+      </section>
+
+      <!-- Active 3-Column Seamless View -->
+      <div class="split-container hidden" id="splitContainer">
+        <!-- Column 1: Collapsible Thumbnail Sidebar (Figure 1 Style) -->
+        <aside class="thumb-sidebar" id="thumbSidebar">
+          <div class="thumb-header">
+            <span class="thumb-title">缩略图</span>
+            <button class="thumb-close" id="btnCloseThumbs" type="button" title="收起缩略图">×</button>
+          </div>
+          <div class="thumb-zoom-bar">
+            <button class="thumb-zoom-btn" id="btnThumbZoomOut" type="button" title="缩小缩略图">−</button>
+            <input type="range" id="thumbZoomSlider" min="88" max="156" value="118" />
+            <button class="thumb-zoom-btn" id="btnThumbZoomIn" type="button" title="放大缩略图">+</button>
+          </div>
+          <div class="thumb-list" id="thumbList"></div>
+        </aside>
+
+        <!-- Column 2: Seamless Continuous Vertical PDF Preview -->
+        <section class="pane pane-left" id="paneLeft">
+          <div class="pane-toolbar">
+            <div class="pane-title">
+              <button class="btn btn-xs btn-ghost" id="btnToggleThumbs" type="button" title="展开/收起缩略图">缩略图</button>
+              <span>原文档预览</span>
+              <span class="pane-hint">（连续下滑 · 点标尺加线 · 拖动调宽）</span>
+            </div>
+            <div class="zoom-controls">
+              <button class="btn-icon" id="btnZoomOut" type="button" title="缩小">−</button>
+              <span class="zoom-label" id="zoomLabel">100%</span>
+              <button class="btn-icon" id="btnZoomIn" type="button" title="放大">+</button>
+              <button class="btn btn-xs btn-ghost" id="btnZoomFit" type="button">适应宽度</button>
+            </div>
+            <div class="overlay-controls">
+              <label class="toggle-chip">
+                <input type="checkbox" id="chkBoxes" checked />
+                <span>识别框</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" id="chkDividers" checked />
+                <span>列线</span>
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" id="chkSyncScroll" checked />
+                <span>联动滚动</span>
+              </label>
+              <button class="btn btn-xs btn-outline" id="btnReparse" type="button" disabled>重析当前页</button>
+            </div>
+          </div>
+
+          <div class="pdf-viewport" id="pdfViewport">
+            <div class="pdf-continuous-stack" id="pdfContinuousStack"></div>
+          </div>
+        </section>
+
+        <div class="split-resizer" id="splitResizer" title="拖动调整左右栏宽度"></div>
+
+        <!-- Column 3: Seamless Continuous Multi-Page Table Editor -->
+        <section class="pane pane-right" id="paneRight">
+          <div class="pane-toolbar">
+            <div class="metrics-strip" id="metricsStrip">
+              <span class="metric-pill" id="metricRows">0 行</span>
+              <span class="metric-pill" id="metricItems">0 清单项</span>
+              <span class="metric-pill" id="metricSections">0 分部</span>
+              <button class="metric-pill pill-audit" id="btnAuditToggle" type="button">算术校验 —</button>
+              <button class="metric-pill pill-filter" id="btnFilterIssues" type="button">仅看需复核</button>
+            </div>
+            <div class="row-actions">
+              <button class="btn btn-xs btn-ghost" id="btnAddAbove" type="button" disabled>上方插行</button>
+              <button class="btn btn-xs btn-ghost" id="btnAddBelow" type="button" disabled>下方插行</button>
+              <button class="btn btn-xs btn-ghost" id="btnMergeUp" type="button" disabled>合并上行</button>
+              <button class="btn btn-xs btn-ghost" id="btnConfirmRow" type="button" disabled>已核对</button>
+              <button class="btn btn-xs btn-danger-ghost" id="btnDeleteRow" type="button" disabled>删除行</button>
+            </div>
+          </div>
+
+          <div class="audit-drawer hidden" id="auditDrawer"></div>
+
+          <div class="grid-viewport" id="gridViewport">
+            <div class="table-continuous-stack" id="tableContinuousStack"></div>
+          </div>
+
+          <div class="cell-inspector" id="cellInspector">
+            <span class="insp-loc" id="inspLoc">点击右侧单元格或左侧识别框进行联动校对</span>
+            <span class="insp-detail" id="inspDetail"></span>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Translation Settings Modal -->
+    <div class="modal-backdrop hidden" id="translateModal">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="transModalTitle">
+        <div class="modal-head">
+          <h3 id="transModalTitle">翻译引擎设置</h3>
+          <button class="btn-icon" id="btnCloseTransModal" type="button">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="form-section">
+            <div class="section-label">选择翻译引擎</div>
+            <div class="provider-grid" id="providerGrid">
+              <label class="provider-card">
+                <input type="radio" name="transProvider" value="google" checked />
+                <div class="pc-body">
+                  <strong>Google 翻译</strong>
+                  <span>免费 · 通用质量高</span>
+                </div>
+              </label>
+              <label class="provider-card">
+                <input type="radio" name="transProvider" value="sogou" />
+                <div class="pc-body">
+                  <strong>搜狗翻译 (Sogou)</strong>
+                  <span>免费 · 国内直连快（已实测）</span>
+                </div>
+              </label>
+              <label class="provider-card">
+                <input type="radio" name="transProvider" value="youdao" />
+                <div class="pc-body">
+                  <strong>有道翻译 (Youdao)</strong>
+                  <span>免费 · 中文表达自然（已实测）</span>
+                </div>
+              </label>
+              <label class="provider-card">
+                <input type="radio" name="transProvider" value="alibaba" />
+                <div class="pc-body">
+                  <strong>阿里翻译 (Alibaba)</strong>
+                  <span>免费 · 工程词汇稳定（已实测）</span>
+                </div>
+              </label>
+              <label class="provider-card">
+                <input type="radio" name="transProvider" value="bing" />
+                <div class="pc-body">
+                  <strong>必应翻译 (Bing)</strong>
+                  <span>免费 · 如受限可切搜狗/有道</span>
+                </div>
+              </label>
+              <label class="provider-card">
+                <input type="radio" name="transProvider" value="mymemory" />
+                <div class="pc-body">
+                  <strong>MyMemory</strong>
+                  <span>免费 · 备选接口</span>
+                </div>
+              </label>
+              <label class="provider-card">
+                <input type="radio" name="transProvider" value="deepl" />
+                <div class="pc-body">
+                  <strong>DeepL API</strong>
+                  <span>需 API Key · 流畅度高</span>
+                </div>
+              </label>
+              <label class="provider-card">
+                <input type="radio" name="transProvider" value="openai_compatible" />
+                <div class="pc-body">
+                  <strong>自定义大模型 API</strong>
+                  <span>OpenAI / DeepSeek / Gemini / Ollama</span>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- DeepL Config -->
+          <div class="form-section api-box hidden" id="deeplConfigBox">
+            <div class="section-label">DeepL API 配置</div>
+            <div class="form-row">
+              <label>DeepL API Key</label>
+              <div class="input-pwd-wrap">
+                <input type="password" id="deeplApiKey" class="form-input" placeholder="输入 DeepL API Key..." />
+                <button type="button" class="btn btn-xs btn-ghost" data-toggle-pwd="deeplApiKey">显示</button>
+              </div>
+            </div>
+            <label class="check-inline">
+              <input type="checkbox" id="deeplPro" />
+              <span>使用付费 Pro 版接口（默认 Free 免费接口）</span>
+            </label>
+          </div>
+
+          <!-- OpenAI-Compatible API Config -->
+          <div class="form-section api-box hidden" id="customApiBox">
+            <div class="section-label">自定义 OpenAI 兼容 API 配置</div>
+            <div class="preset-chips">
+              <button type="button" class="preset-chip" data-preset="deepseek">DeepSeek</button>
+              <button type="button" class="preset-chip" data-preset="openai">OpenAI</button>
+              <button type="button" class="preset-chip" data-preset="gemini">Gemini</button>
+              <button type="button" class="preset-chip" data-preset="ollama">本地 Ollama</button>
+            </div>
+            <div class="form-row">
+              <label>API Base URL</label>
+              <input type="text" id="apiBaseUrl" class="form-input" placeholder="例如 https://api.deepseek.com/v1" />
+            </div>
+            <div class="form-row">
+              <label>API Key</label>
+              <div class="input-pwd-wrap">
+                <input type="password" id="apiKeyInput" class="form-input" placeholder="sk-...（本地 Ollama 可留空）" />
+                <button type="button" class="btn btn-xs btn-ghost" data-toggle-pwd="apiKeyInput">显示</button>
+              </div>
+            </div>
+            <div class="form-row">
+              <label>模型名称 (Model)</label>
+              <input type="text" id="apiModel" class="form-input" placeholder="例如 deepseek-chat / gpt-4o-mini" />
+            </div>
+            <div class="form-row">
+              <label>自定义提示词（可选）</label>
+              <textarea id="apiPrompt" class="form-textarea" rows="2" placeholder="默认按工程造价/BOQ专业术语精准翻译为简体中文，不增删数字和单位。"></textarea>
+            </div>
+          </div>
+
+          <!-- Domain Glossary & Import Section -->
+          <div class="form-section glossary-section">
+            <div class="glossary-head-row">
+              <div class="section-label">专业词库（可多选，自定义词库优先覆盖内置）</div>
+              <div class="glossary-actions">
+                <a class="btn btn-xs btn-ghost" href="/api/glossaries/template" download>下载 Excel 模板</a>
+                <input type="file" id="glossaryFileInput" accept=".xlsx,.xlsm,.csv,.tsv,.txt,.json" hidden />
+                <button type="button" class="btn btn-xs btn-outline" id="btnImportGlossary">导入词库</button>
+                <button type="button" class="btn btn-xs btn-ghost" id="btnNewGlossary">新建词库</button>
+                <button type="button" class="btn btn-xs btn-ghost" id="btnClearGlossaries">清空已选</button>
+              </div>
+            </div>
+
+            <!-- Inline Quick Import Meta Bar -->
+            <div class="glossary-import-bar hidden" id="glossaryImportBar">
+              <span class="imp-file-name" id="impFileName"></span>
+              <input type="text" id="impGlossaryName" class="form-input form-input-sm" placeholder="词库名称" />
+              <input type="text" id="impGlossaryDomain" class="form-input form-input-sm" style="max-width:110px;" placeholder="专业标签" value="自定义" />
+              <button type="button" class="btn btn-xs btn-primary" id="btnConfirmImport">确认导入</button>
+              <button type="button" class="btn btn-xs btn-ghost" id="btnCancelImport">取消</button>
+            </div>
+
+            <div class="glossary-grid" id="glossaryGrid"></div>
+
+            <!-- Inline Glossary Viewer / Editor -->
+            <div class="glossary-editor hidden" id="glossaryEditorBox">
+              <div class="ge-head">
+                <div class="ge-title-wrap">
+                  <input type="text" id="geName" class="form-input form-input-sm" placeholder="词库名称" />
+                  <input type="text" id="geDomain" class="form-input form-input-sm" style="max-width:100px;" placeholder="专业" />
+                  <span class="ge-badge" id="geBadge">内置只读</span>
+                </div>
+                <div class="ge-head-btns">
+                  <button type="button" class="btn btn-xs btn-outline hidden" id="btnCloneGlossary">复制为自定义并编辑</button>
+                  <button type="button" class="btn btn-xs btn-primary hidden" id="btnSaveGlossary">保存词库</button>
+                  <button type="button" class="btn-icon" id="btnCloseGlossaryEditor" title="收起词条">×</button>
+                </div>
+              </div>
+              <div class="ge-add-row hidden" id="geAddRow">
+                <input type="text" id="geNewSrc" class="form-input form-input-sm" placeholder="原文术语（如 Plinth）" />
+                <input type="text" id="geNewTgt" class="form-input form-input-sm" placeholder="中文专业译文（如 勒脚）" />
+                <button type="button" class="btn btn-xs btn-outline" id="btnAddTerm">添加词条</button>
+              </div>
+              <div class="ge-terms-scroll">
+                <table class="ge-table">
+                  <thead>
+                    <tr>
+                      <th>原文术语</th>
+                      <th>中文专业译文</th>
+                      <th style="width:52px;text-align:center;">操作</th>
+                    </tr>
+                  </thead>
+                  <tbody id="geTermsBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="security-row">
+            <label class="check-inline">
+              <input type="checkbox" id="chkRememberKey" checked />
+              <span>在当前浏览器中记住 API Key</span>
+            </label>
+            <span class="sec-note">密钥仅存本浏览器，绝不写入服务器文件或日志</span>
+          </div>
+
+          <div class="test-result-box hidden" id="transTestResult"></div>
+        </div>
+        <div class="modal-foot">
+          <button class="btn btn-outline" id="btnTestTrans" type="button">测试连接</button>
+          <div class="modal-foot-right">
+            <button class="btn btn-ghost" id="btnSaveTransOnly" type="button">保存设置</button>
+            <button class="btn btn-primary" id="btnSaveAndTranslate" type="button">保存并立即翻译</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- History Drawer -->
+    <aside class="history-drawer hidden" id="historyDrawer">
+      <div class="drawer-head">
+        <h3>历史解析任务</h3>
+        <button class="btn-icon" id="btnCloseHistory" type="button">×</button>
+      </div>
+      <div class="drawer-body" id="historyList"></div>
+    </aside>
+
+    <!-- Toast Container -->
+    <div class="toast-stack" id="toastStack"></div>
+
+    <!-- Loading Backdrop -->
+    <div class="loading-overlay hidden" id="loadingOverlay">
+      <div class="loading-box">
+        <div class="spinner"></div>
+        <span id="loadingMessage">正在解析 PDF 表格...</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
